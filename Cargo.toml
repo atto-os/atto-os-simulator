@@ -1,0 +1,10 @@
+[package]
+name = "attos-simulator"
+version = "0.1.0"
+edition = "2021"
+description = "Seeded deterministic discrete-event simulation engine for AttoOS"
+license = "Apache-2.0"
+
+[dependencies]
+
+[dev-dependencies]

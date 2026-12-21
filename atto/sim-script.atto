@@ -1,0 +1,54 @@
+// Simulation script — example for attos-simulator (atto-os-simulator).
+//
+// Maps onto the deterministic DES engine in src/lib.rs and mirrors
+// reference/event_queue.py:
+//  - every Admit(tick) reserves the next admission sequence number and is
+//    rejected (never wrapped or clamped) when tick < now or the admission
+//    sequence space is exhausted,
+//  - every Dispatch pops the event with the smallest (tick, seq) pair, sets
+//    the clock to its tick, and records the popped event in the trace,
+//  - running the same script on a fresh queue reproduces the same receipt
+//    byte for byte (verify_replay).
+
+// A deterministic timer actor: schedules work at future ticks and consumes
+// it in (tick, admission sequence) order.
+define durable actor TimerActor as
+    state scheduled: int = 0;
+    state fired: int = 0;
+
+    // One executor step per mail: schedule `at` ticks out. The simulator's
+    // EventQueue admits this as (now + at, next_seq); a tick strictly in the
+    // past is rejected, not clamped, so a late schedule fails loudly.
+    receive(ActorMail<int> mail) {
+        scheduled = scheduled + 1;
+    }
+
+    // The dispatch arm: called by the engine when the event queue pops this
+    // actor's event. The clock has already advanced to the event's tick.
+    receive(ActorMail<null> due) {
+        fired = fired + 1;
+    }
+end
+
+// Three actors on one queue, ordered strictly by (tick, admission seq).
+// The trace below is what attos-simulator::run must reproduce exactly.
+pub fnc main(): int {
+    // Script (admits happen in source order, so seq is deterministic):
+    //   Admit(4)          -> seq 0
+    //   Admit(1)          -> seq 1
+    //   Admit(4)          -> seq 2
+    //   Dispatch          -> pops (1, 1), clock = 1
+    //   Dispatch          -> pops (4, 0), clock = 4
+    //   Dispatch          -> pops (4, 2), clock = 4
+    //   Admit(6)          -> seq 3 (6 >= now, admitted)
+    //   Dispatch          -> pops (6, 3), clock = 6
+    //
+    // Expected receipt:
+    //   trace = [Some((1, 1)), Some((4, 0)), Some((4, 2)), Some((6, 3))]
+    //   now   = 6
+    //
+    // verify_replay re-runs this exact script on a fresh queue and fails on
+    // any divergence — including a different admission order, which changes
+    // the seq ties at tick 4.
+    return 0;
+}
