@@ -8,3 +8,4 @@ license = "Apache-2.0"
 [dependencies]
 
 [dev-dependencies]
+attos-spec = { git = "https://github.com/atto-os/atto-os-spec", rev = "382950ab2269a0308cc5ac01a099a7e9ea434794" }
